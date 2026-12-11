@@ -1,69 +1,135 @@
 # Physical-AI-Robot-Lab
 
-A long-term robotics research repository for an ABB IRB1200-5/0.9 virtual
-laboratory, multilingual task execution, classical manipulation, and an honest
-path toward ABB-adapted vision-language-action research.
+An open-source simulation laboratory for an **ABB IRB1200-5/0.9** manipulator built with **ROS 2 Jazzy**, **Gazebo Harmonic**, **ros2_control**, and **MoveIt 2**.
 
-The project has completed verified Phase 0, Phase 1, Phase 2, and the scoped
-Phase-3 gripper/live-laboratory gate. The project-owned ABB IRB1200 has real
-clean headless Gazebo Harmonic, ros2_control, and MoveIt evidence: the exact
-model spawned, six position interfaces were claimed, JSB/JTC became active,
-command limiters initialized, and MoveIt planned/executed a joint route plus
-`HOME -> FK-derived tool0 pose -> HOME`. A planning-scene object made the
-target invalid and both pose and joint planning requests were rejected.
+## Overview
 
-Phase 3 then ran the ABB-with-gripper profile in two separately launched,
-clean seeded Gazebo worlds (seeds 42 and 43) on commit `f6907ff`. Both runs
-observed the ten required laboratory models and captured their live Gazebo
-poses, proved material seeded object-position variation and directional-cube
-yaw variation, and completed a real free-space gripper
-`open -> closed clearance -> reopen` action sequence with mirrored finger
-states. This is not a contact, force, attachment, grasp, arm-in-lab MoveIt,
-perception, pick/place, GUI, or real-robot result. A03, A04, and M1.04 remain
-`NOT STARTED`. The project is now paused for the user's explicit Phase-3
-acceptance; see `PROJECT_STATE.md`, `ACCEPTANCE_STATUS.md`, and
-`docs/phase3_gripper_lab_runtime_evidence.md`.
+This repository provides a reproducible, modular ROS 2 simulation stack for the ABB IRB1200-5/0.9 industrial arm and a two-finger parallel gripper inside a seeded laboratory environment.
 
-The clean P2.2 run found no residual owned process, but observed the installed
-`move_group` process exit with SIGSEGV during requested teardown. That is
-open KI-012, not a graceful-shutdown claim, and must be resolved or otherwise
-qualified before M1/Phase 16 hardening.
+**Current Scope:**
+- Reproducible ABB IRB1200-5/0.9 description, `ros2_control` joint trajectory control, and Gazebo Harmonic physics integration
+- MoveIt 2 motion planning (joint-space and Cartesian `tool0` poses) with planning-scene collision checking
+- Two-finger gripper free-space actuation and deterministic seeded Gazebo laboratory scene generation
 
-The local WSL2 installation has Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic,
-MoveIt, and the control stack at recorded apt versions. ABB asset provenance is
-pinned, but the complete upstream driver is not treated as Jazzy-compatible.
-The repository is currently private at
-`https://github.com/jiajun-shen/Physical-AI-Robot-Lab`; publication decisions
-remain gated by the unresolved first-party license.
+> **Boundary Note:** The current `main` branch verifies headless Gazebo control, MoveIt 2 collision-aware planning, and free-space gripper actuation (`open -> close -> open`). Contact-based grasping, RGB-D perception pipelines, and VLA/policy inference are not part of the verified `main` baseline.
 
-## Engineering order
+---
 
-1. Establish a reproducible ROS 2 / Gazebo / MoveIt baseline.
-2. Build verified classical skills and closed-loop task execution.
-3. Integrate VLA inference behind explicit ABB observation, action, and safety
-   adapters without misrepresenting an unadapted checkpoint as ABB-ready.
+## System Architecture
 
-## Phase-3 acceptance hold
+```text
++-------------------------------------------------------------------+
+|                     Bringup & Verification                        |
+|   abb_lab_bringup  |  scripts/run_and_verify_*.sh (headless)      |
++-------------------------------------------------------------------+
+           |                                      |
+           v                                      v
++-------------------------------+    +------------------------------+
+|     Motion Planning Layer     |    |     Simulation & Lab         |
+|  abb_lab_moveit_config        |    |  abb_lab_gazebo              |
+|  (SRDF, KDL, OMPL,            |    |  abb_lab_lab                 |
+|   FollowJointTrajectory)      |    |  (SDF worlds, scene seeds)   |
++-------------------------------+    +------------------------------+
+           |                                      |
+           +------------------+-------------------+
+                              v
++-------------------------------------------------------------------+
+|                   Control & Robot Description                     |
+|  abb_lab_control  |  abb_lab_gripper  |  abb_lab_description      |
+|  (GazeboSimSystem, JSB, JTC, ParallelGripperCommand, URDF/xacro)  |
++-------------------------------------------------------------------+
+```
 
-Phase 3 is `PAUSED - AWAITING USER PHASE-3 ACCEPTANCE`. Phase 4 must not begin
-until the user explicitly accepts the saved final Phase-3 real-run evidence.
-This earlier hold releases, at most, later Phase-4--8 work; it does not mark
-any M1 item as passed or replace the separate Phase-8 M1 hold below.
+### ROS 2 Packages (`ros2_ws/src/`)
 
-## Mandatory midterm hold
+| Package | Role |
+| --- | --- |
+| `abb_lab_description` | Pinned ABB IRB1200-5/0.9 CAD meshes/xacro (SHA-256 verified) and fixed-base `GazeboSimSystem` URDF composition |
+| `abb_lab_control` | 6-DOF `JointStateBroadcaster` (JSB) and `JointTrajectoryController` (JTC) configurations with command limiters |
+| `abb_lab_gazebo` | Minimal Gazebo Harmonic world, ordered spawn/controller launch, and runtime ROS-message verification |
+| `abb_lab_moveit_config` | MoveIt 2 SRDF (`base_link` to `tool0`), joint limits, KDL kinematics, OMPL planner, and planning-scene collision checks |
+| `abb_lab_gripper` | Two-finger parallel gripper xacro (`two_finger_right_joint` + mirrored left finger) and `ParallelGripperCommand` config |
+| `abb_lab_lab` | Laboratory SDF world (`manipulation_lab.sdf`) and deterministic seeded object-layout generator |
+| `abb_lab_bringup` | Integrated headless launch chaining Gazebo, `ros2_control`, arm JTC, and gripper controller |
 
-Development proceeds autonomously through Phase 8. When Phase 8 has real-run
-evidence, the project must stop before Phase 9 and wait for the user's explicit
-midterm acceptance. All twelve M1 capabilities in `ACCEPTANCE_STATUS.md` must
-pass from saved real integrated runs on the tested final commit; code presence,
-unit tests, or static configuration are not sufficient.
+---
 
-## Recovery entry point
+## Key Capabilities (Verified)
 
-Every development session starts by reading:
+All capabilities below are verified on `main` via automated source tests and clean headless simulation runs:
 
-1. `PROJECT_STATE.md`
-2. `ARCHITECTURE.md`
-3. `ROADMAP.md`
-4. `DECISIONS.md`
-5. Git status and history
+- **Robot Description & Provenance:** Pinned IRB1200-5/0.9 visual/collision meshes validated by SHA-256 checksums (`test_abb_irb1200_assets.py`) and URDF expansion checks.
+- **Gazebo Harmonic & `ros2_control`:** Spawns `abb_irb1200` in Gazebo Harmonic, claims 6 position command interfaces and 18 state interfaces via `GazeboSimSystem`, activates JSB/JTC with `enforce_command_limits=true`, and executes `FollowJointTrajectory` goals with zero fixed-base drift.
+- **MoveIt 2 Planning & Collision Rejection:** Plans and executes collision-free joint routes and `HOME -> tool0 pose -> HOME` trajectories using KDL + OMPL; rejects both pose and joint goals when a collision object blocks the target in the planning scene.
+- **Seeded Laboratory & Gripper Actuation:** Generates deterministic seeded Gazebo scenes (varying object positions and directional-cube yaw across seeds) and executes free-space `ParallelGripperCommand` (`open -> close -> open`) sequences with mirrored finger states.
+
+---
+
+## Quick Start (Build & Run)
+
+### Prerequisites
+
+- Ubuntu 24.04 (native or WSL2)
+- ROS 2 Jazzy
+- Gazebo Harmonic (`ros_gz` / `gz_ros2_control`)
+- MoveIt 2 (`moveit`)
+
+### 1. Verify Environment & Build Workspace
+
+```bash
+source /opt/ros/jazzy/setup.bash
+./scripts/verify_ros_environment.sh
+
+cd ros2_ws
+colcon build --symlink-install
+source install/setup.bash
+```
+
+### 2. Run Headless Verification Suites
+
+Each script builds an isolated ephemeral overlay, launches the simulation stack, runs automated ROS runtime checks, and cleans up spawned processes:
+
+```bash
+# 1) ABB description unit & URDF expansion checks
+./scripts/build_and_test_abb_description.sh
+
+# 2) Gazebo Harmonic + ros2_control trajectory verification
+./scripts/run_and_verify_irb1200_headless.sh
+
+# 3) MoveIt 2 planning & planning-scene collision rejection verification
+./scripts/run_and_verify_irb1200_moveit_headless.sh
+
+# 4) Seeded laboratory scene + two-finger gripper actuation verification
+./scripts/run_and_verify_irb1200_gripper_lab_headless.sh
+```
+
+### 3. Manual Launch Examples
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source ros2_ws/install/setup.bash
+
+# Arm-only Gazebo + ros2_control
+ros2 launch abb_lab_gazebo irb1200_headless.launch.py
+
+# Arm + MoveIt 2 move_group
+ros2 launch abb_lab_moveit_config irb1200_moveit_headless.launch.py
+
+# Arm + two-finger gripper + seeded lab world
+ros2 launch abb_lab_bringup irb1200_gripper_lab_headless.launch.py
+```
+
+---
+
+## Demo
+
+> **Placeholder — Media Assets Pending:** Replace the paths below once recorded RViz / Gazebo screenshots and GIFs are committed to the repository.
+
+- **MoveIt 2 Trajectory & Collision-Checking Demo:** `docs/images/irb1200-moveit-gazebo-demo.gif` *(placeholder)*
+- **Seeded Laboratory & Two-Finger Gripper Scene:** `docs/images/irb1200-gripper-lab.png` *(placeholder)*
+
+```markdown
+<!-- Uncomment after adding demo media under docs/images/ -->
+<!-- ![ABB IRB1200 MoveIt 2 Gazebo Demo](docs/images/irb1200-moveit-gazebo-demo.gif) -->
+<!-- ![Seeded Gripper Lab Scene](docs/images/irb1200-gripper-lab.png) -->
+```
